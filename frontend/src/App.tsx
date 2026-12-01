@@ -36,6 +36,8 @@ import {
   subscribeTrainingImages,
   subscribeVehicles,
   upsertDocument,
+  getFirestoreConnectionStatus,
+  subscribeFirestoreConnection,
 } from './services/trafficService';
 import { sortVehiclesByPriority } from './lib/corridorManager';
 import { combineDetectionSignals } from './lib/decisionCombiner';
@@ -61,11 +63,13 @@ import type {
   TrainingImageRecord,
   UserRole,
 } from './types/domain';
+import { sharedVisionEngine, type VisionModelStatus } from './lib/visionOnnx';
 
 // Components
 import ActionDashboard from './components/ActionDashboard';
 import CorridorTracker from './components/CorridorTracker';
 import RolePickerModal from './components/RolePickerModal';
+import PageErrorBoundary from './components/PageErrorBoundary';
 import OperatorOperationsPanel from './components/OperatorOperationsPanel';
 import HelpDrawer from './components/HelpDrawer';
 
@@ -231,6 +235,18 @@ export default function App() {
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [slowNetwork, setSlowNetwork] = useState(isSlowNetwork);
   const [browserCapabilities] = useState(inspectBrowserCapabilities);
+  const [firestoreStatus, setFirestoreStatus] = useState(getFirestoreConnectionStatus);
+  const [modelState, setModelState] = useState<VisionModelStatus>(() => ({
+    loading: false,
+    progress: null,
+    loaded: sharedVisionEngine.isRealModelLoaded(),
+    version: sharedVisionEngine.getModelVersion(),
+    provider: sharedVisionEngine.getExecutionProvider(),
+  }));
+
+  const handleModelStatusChange = useCallback((status: VisionModelStatus) => {
+    setModelState(status);
+  }, []);
 
   useEffect(() => {
     const updateNetworkState = () => {
@@ -247,6 +263,8 @@ export default function App() {
       connection?.removeEventListener('change', updateNetworkState);
     };
   }, []);
+
+  useEffect(() => subscribeFirestoreConnection(setFirestoreStatus), []);
 
   // Real-time Firestore / Local subscriptions
   const [legacyTelemetry, setLegacyTelemetry] = useState<TelemetryPayload | null>(null);
@@ -646,6 +664,27 @@ export default function App() {
                 <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-red-500'}`} />
                 {isOnline ? 'Online' : 'Offline'}
               </span>
+              <span className="inline-flex items-center gap-1.5" role="status" aria-live="polite">
+                <span className={`w-2 h-2 rounded-full ${firestoreStatus === 'online' ? 'bg-emerald-500' : firestoreStatus === 'offline' ? 'bg-red-500' : 'bg-amber-500'}`} />
+                {firestoreStatus === 'local'
+                  ? 'Local demo data'
+                  : firestoreStatus === 'online'
+                  ? 'Firestore connected'
+                  : firestoreStatus === 'offline'
+                  ? 'Firestore offline; reconnecting'
+                  : 'Connecting to Firestore'}
+              </span>
+              <span className="inline-flex items-center gap-1.5" role="status" aria-live="polite">
+                <span className={`w-2 h-2 rounded-full ${modelState.loaded ? 'bg-emerald-500' : modelState.loading ? 'bg-amber-500' : 'bg-amber-500'}`} />
+                {modelState.loading
+                  ? `Loading model${modelState.progress === null ? '' : ` ${modelState.progress}%`}`
+                  : modelState.loaded
+                  ? `Model ${modelState.version} loaded (${modelState.provider})`
+                  : 'Demo mode (model missing)'}
+              </span>
+              {!browserCapabilities.wasmThreads && (
+                <span className="text-amber-700 dark:text-amber-300">Single-thread WASM fallback may run slower.</span>
+              )}
               {!isOnline && (
                 <span className="inline-flex items-center gap-2 text-red-700 dark:text-red-300">
                   Cloud sync and map services may be unavailable.
@@ -710,6 +749,8 @@ export default function App() {
         </div>
 
         {/* Active Page Body */}
+        <PageErrorBoundary key={activePage}>
+        <>
         {activePage === 'dashboard' && (role === 'operator' || role === 'admin') && (
           <div className="space-y-6">
             <OperatorOperationsPanel
@@ -751,6 +792,7 @@ export default function App() {
             role={role}
             activeModel={activeModel}
             onDetectionResult={handleDetectionResult}
+        onModelStatusChange={handleModelStatusChange}
             t={translateKey}
           />
         )}
@@ -840,6 +882,8 @@ export default function App() {
             onOpenRolePicker={() => setRolePickerOpen(true)}
           />
         )}
+        </>
+        </PageErrorBoundary>
       </main>
 
       <RolePickerModal

@@ -49,6 +49,38 @@ function isFirestoreLive(): boolean {
   return USE_FIREBASE && getFirebaseStatus().configured && Boolean(firestoreDb);
 }
 
+export type FirestoreConnectionStatus = 'local' | 'connecting' | 'online' | 'offline';
+
+const firestoreListeners = new Map<number, FirestoreConnectionStatus>();
+const connectionStatusListeners = new Set<(status: FirestoreConnectionStatus) => void>();
+let nextFirestoreListenerId = 1;
+
+function currentFirestoreStatus(): FirestoreConnectionStatus {
+  if (!isFirestoreLive()) return 'local';
+  const states = [...firestoreListeners.values()];
+  if (states.includes('offline')) return 'offline';
+  if (states.length > 0 && states.every((state) => state === 'online')) return 'online';
+  return 'connecting';
+}
+
+function updateFirestoreListener(id: number, status: FirestoreConnectionStatus) {
+  firestoreListeners.set(id, status);
+  const current = currentFirestoreStatus();
+  connectionStatusListeners.forEach((listener) => listener(current));
+}
+
+export function getFirestoreConnectionStatus(): FirestoreConnectionStatus {
+  return currentFirestoreStatus();
+}
+
+export function subscribeFirestoreConnection(
+  listener: (status: FirestoreConnectionStatus) => void
+): () => void {
+  connectionStatusListeners.add(listener);
+  listener(currentFirestoreStatus());
+  return () => connectionStatusListeners.delete(listener);
+}
+
 /**
  * Generic real-time collection subscriber (Firestore onSnapshot or localStore fallback).
  */
@@ -61,41 +93,75 @@ export function subscribeCollection<T extends { id: string }>(
     return localStore.subscribe<T>(colName, onData);
   }
 
+  const listenerId = nextFirestoreListenerId++;
   let unsubFallback: (() => void) | null = null;
+  let unsubFirestore: (() => void) | null = null;
   let active = true;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let retryDelay = 1000;
+  let hasServerSnapshot = false;
 
   // Ensure silent anonymous auth before attaching snapshot listener
   ensureAnonymousAuth().catch(() => {});
 
   const colRef = collection(firestoreDb, colName);
-  const unsub = onSnapshot(
-    colRef,
-    (snapshot) => {
-      if (!active) return;
-      const items = snapshot.docs.map((d) => ({
-        ...(d.data() as Record<string, any>),
-        id: d.id,
-      })) as T[];
-      // If Firestore collection is completely empty on first run, fall back to local seeds so UI isn't blank
-      if (items.length === 0 && localStore.getAll<T>(colName).length > 0) {
-        onData(localStore.getAll<T>(colName));
-      } else {
-        onData(items);
+  const attachListener = () => {
+    if (!active) return;
+    updateFirestoreListener(listenerId, 'connecting');
+    unsubFirestore?.();
+    unsubFirestore = onSnapshot(
+      colRef,
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        if (!active) return;
+        retryDelay = 1000;
+        if (!snapshot.metadata.fromCache) hasServerSnapshot = true;
+        updateFirestoreListener(
+          listenerId,
+          snapshot.metadata.fromCache ? (hasServerSnapshot ? 'offline' : 'connecting') : 'online'
+        );
+        if (unsubFallback) {
+          unsubFallback();
+          unsubFallback = null;
+        }
+        const items = snapshot.docs.map((d) => ({
+          ...(d.data() as Record<string, any>),
+          id: d.id,
+        })) as T[];
+        if (items.length === 0 && localStore.getAll<T>(colName).length > 0) {
+          onData(localStore.getAll<T>(colName));
+        } else {
+          onData(items);
+        }
+      },
+      (err) => {
+        console.warn(`[IntelliCross] Firestore listener error on ${colName}, using local store:`, err);
+        updateFirestoreListener(listenerId, 'offline');
+        onError?.(err);
+        if (active && !unsubFallback) {
+          unsubFallback = localStore.subscribe<T>(colName, onData);
+        }
+        if (active && !retryTimer) {
+          retryTimer = setTimeout(() => {
+            retryTimer = null;
+            attachListener();
+            retryDelay = Math.min(retryDelay * 2, 30000);
+          }, retryDelay);
+        }
       }
-    },
-    (err) => {
-      console.warn(`[IntelliCross] Firestore listener error on ${colName}, using local store:`, err);
-      onError?.(err);
-      if (active && !unsubFallback) {
-        unsubFallback = localStore.subscribe<T>(colName, onData);
-      }
-    }
-  );
+    );
+  };
+  updateFirestoreListener(listenerId, 'connecting');
+  attachListener();
 
   return () => {
     active = false;
-    unsub();
+    if (retryTimer) clearTimeout(retryTimer);
+    unsubFirestore?.();
     unsubFallback?.();
+    firestoreListeners.delete(listenerId);
+    const current = currentFirestoreStatus();
+    connectionStatusListeners.forEach((listener) => listener(current));
   };
 }
 

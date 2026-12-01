@@ -90,6 +90,14 @@ export interface FrameInferenceOutput {
   warning?: string;
 }
 
+export interface VisionModelStatus {
+  loading: boolean;
+  progress: number | null;
+  loaded: boolean;
+  version: string;
+  provider: string;
+}
+
 /**
  * RGB -> HSV helper (h in 0..360, s in 0..1, v in 0..1)
  */
@@ -404,7 +412,7 @@ export class BrowserVisionEngine {
     }
   }
 
-  private async createSessionWithFallback(source: string | Uint8Array): Promise<ort.InferenceSession> {
+  private async createSessionWithFallback(source: Uint8Array): Promise<ort.InferenceSession> {
     const providers: string[] = [];
     if (typeof navigator !== 'undefined' && 'gpu' in navigator) providers.push('webgpu');
     try {
@@ -422,10 +430,7 @@ export class BrowserVisionEngine {
         const options = {
           executionProviders: providers.slice(index),
         };
-        const session =
-          typeof source === 'string'
-            ? await ort.InferenceSession.create(source, options)
-            : await ort.InferenceSession.create(source, options);
+        const session = await ort.InferenceSession.create(source, options);
         this.executionProvider = providers[index];
         return session;
       } catch (error) {
@@ -435,11 +440,52 @@ export class BrowserVisionEngine {
     throw lastError;
   }
 
+  private async downloadModel(
+    url: string,
+    onProgress?: (progress: number | null) => void
+  ): Promise<Uint8Array> {
+    const response = await fetch(url, { cache: 'force-cache' });
+    if (!response.ok) throw new Error(`Model request failed with status ${response.status}`);
+
+    const total = Number(response.headers.get('content-length'));
+    if (!response.body) {
+      const buffer = await response.arrayBuffer();
+      onProgress?.(100);
+      return new Uint8Array(buffer);
+    }
+
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let received = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        chunks.push(value);
+        received += value.byteLength;
+        onProgress?.(total > 0 ? Math.min(100, Math.round((received / total) * 100)) : null);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    const model = new Uint8Array(received);
+    let offset = 0;
+    for (const chunk of chunks) {
+      model.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    onProgress?.(100);
+    return model;
+  }
+
   async loadModelFromUrl(
     url: string,
     version: string,
     classes?: string[],
-    expectedInputSize?: number
+    expectedInputSize?: number,
+    onProgress?: (progress: number | null) => void
   ): Promise<boolean> {
     if (!url) {
       this.session = null;
@@ -450,10 +496,13 @@ export class BrowserVisionEngine {
     }
     // Avoid re-downloading identical URL if already loaded
     if (this.session && this.modelUrl === url && this.modelVersion === version) {
+      onProgress?.(100);
       return true;
     }
     try {
-      this.session = await this.createSessionWithFallback(url);
+      onProgress?.(0);
+      const modelBytes = await this.downloadModel(url, onProgress);
+      this.session = await this.createSessionWithFallback(modelBytes);
       this.modelUrl = url;
       this.modelVersion = version;
       if (classes && classes.length > 0) {
@@ -467,6 +516,8 @@ export class BrowserVisionEngine {
       this.session = null;
       this.modelUrl = null;
       this.modelLockedInputSize = null;
+      this.executionProvider = 'none';
+      onProgress?.(null);
       return false;
     }
   }
@@ -501,6 +552,7 @@ export class BrowserVisionEngine {
       this.session = null;
       this.modelUrl = null;
       this.modelLockedInputSize = null;
+      this.executionProvider = 'none';
       return false;
     }
   }

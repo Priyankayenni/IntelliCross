@@ -13,10 +13,12 @@ import { getAuth, signInAnonymously, onAuthStateChanged, type Auth, type User } 
 export const USE_FIREBASE =
   (import.meta.env?.VITE_USE_FIREBASE ?? 'true').toString().toLowerCase() !== 'false';
 
-export const ADMIN_ENABLED =
-  (import.meta.env?.VITE_ENABLE_ADMIN ?? 'true').toString().toLowerCase() === 'true';
-
 export const ADMIN_PASSCODE = (import.meta.env?.VITE_ADMIN_PASSCODE ?? '').toString();
+
+const adminFlag = (import.meta.env?.VITE_ENABLE_ADMIN ?? 'true').toString().toLowerCase();
+export const ADMIN_ENABLED = import.meta.env.PROD
+  ? adminFlag === 'true' && ADMIN_PASSCODE.trim().length > 0
+  : adminFlag !== 'false';
 
 export interface FirebaseConfigState {
   configured: boolean;
@@ -81,7 +83,7 @@ export const firebaseAuth = auth;
 export function getFirebaseStatus(): FirebaseConfigState {
   return {
     configured: Boolean(db && auth && parsed.configured),
-    projectId: parsed.config.projectId || 'intellicross-56608',
+    projectId: parsed.config.projectId || 'not-configured',
     missingKeys: parsed.missingKeys,
   };
 }

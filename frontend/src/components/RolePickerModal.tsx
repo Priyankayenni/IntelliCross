@@ -62,7 +62,7 @@ export default function RolePickerModal({
   ];
 
   const handleChoose = (roleId: UserRole) => {
-    if (roleId === 'admin' && ADMIN_PASSCODE && ADMIN_PASSCODE !== 'change_me_before_deploy') {
+    if (roleId === 'admin' && ADMIN_PASSCODE) {
       setAskAdminCode(true);
       setCodeError(null);
       return;

@@ -23,6 +23,7 @@ import {
   STARTER_INDIAN_MODEL_VERSION,
   STRICT_INDIAN_MODEL_URL,
   STRICT_INDIAN_MODEL_VERSION,
+  type VisionModelStatus,
   type SupportedInputSize,
 } from '../lib/visionOnnx';
 import { getMediaAccessError, getMediaUnavailableMessage } from '../lib/mediaAccess';
@@ -33,6 +34,7 @@ interface DetectPageProps {
   role: UserRole;
   activeModel?: ModelVersionRecord | null;
   onDetectionResult?: (detections: DetectionRecord[]) => void;
+  onModelStatusChange?: (status: VisionModelStatus) => void;
   t: (key: string) => string;
 }
 
@@ -46,7 +48,7 @@ const INDIAN_CLASS_DISPLAY: Record<string, string> = {
   other_emergency: 'Emergency Vehicle',
 };
 
-export default function DetectPage({ role, activeModel, onDetectionResult, t }: DetectPageProps) {
+export default function DetectPage({ role, activeModel, onDetectionResult, onModelStatusChange, t }: DetectPageProps) {
   const [sourceTab, setSourceTab] = useState<SourceTab>('image');
   const [isRunning, setIsRunning] = useState(false);
   const [inputSize, setInputSize] = useState<SupportedInputSize>(
@@ -65,6 +67,8 @@ export default function DetectPage({ role, activeModel, onDetectionResult, t }: 
   const [tilesEvaluated, setTilesEvaluated] = useState<number>(1);
   const [fps, setFps] = useState<number>(0);
   const [isLoadingModel, setIsLoadingModel] = useState<boolean>(false);
+  const [modelLoadProgress, setModelLoadProgress] = useState<number | null>(null);
+  const [modelLoadAttempt, setModelLoadAttempt] = useState(0);
   const [isDemoMode, setIsDemoMode] = useState<boolean>(!sharedVisionEngine.isRealModelLoaded());
   const [modelStatus, setModelStatus] = useState<string>(sharedVisionEngine.getModelVersion());
   const [lockedInputSize, setLockedInputSize] = useState<SupportedInputSize | null>(
@@ -79,6 +83,16 @@ export default function DetectPage({ role, activeModel, onDetectionResult, t }: 
   const hlsRef = useRef<Hls | null>(null);
   const rafRef = useRef<number | null>(null);
   const runningRef = useRef<boolean>(false);
+
+  const publishModelStatus = (loading: boolean, progress: number | null, loaded: boolean, version: string) => {
+    onModelStatusChange?.({
+      loading,
+      progress,
+      loaded,
+      version,
+      provider: loaded ? sharedVisionEngine.getExecutionProvider() : 'none',
+    });
+  };
 
   // Auto-load promoted ONNX model OR default Indian EV Starter ONNX model (/models/intellicross_india_v1.onnx)
   useEffect(() => {
@@ -99,6 +113,8 @@ export default function DetectPage({ role, activeModel, onDetectionResult, t }: 
     ) {
       setIsDemoMode(false);
       setModelStatus(sharedVisionEngine.getModelVersion());
+      setModelLoadProgress(100);
+      publishModelStatus(false, 100, true, sharedVisionEngine.getModelVersion());
       const locked = sharedVisionEngine.getLockedInputSize();
       setLockedInputSize(locked);
       if (locked) setInputSize(locked);
@@ -106,13 +122,21 @@ export default function DetectPage({ role, activeModel, onDetectionResult, t }: 
     }
 
     setIsLoadingModel(true);
+    setModelLoadProgress(0);
+    publishModelStatus(true, 0, false, targetVersion);
     sharedVisionEngine
-      .loadModelFromUrl(targetUrl, targetVersion, targetClasses, targetInputSize)
+      .loadModelFromUrl(targetUrl, targetVersion, targetClasses, targetInputSize, (progress) => {
+        if (cancelled) return;
+        setModelLoadProgress(progress);
+        publishModelStatus(true, progress, false, targetVersion);
+      })
       .then((loaded) => {
         if (cancelled) return;
         setIsLoadingModel(false);
         setIsDemoMode(!loaded);
         setModelStatus(loaded ? targetVersion : 'v0.0.0-demo (ONNX unavailable)');
+        setModelLoadProgress(loaded ? 100 : null);
+        publishModelStatus(false, loaded ? 100 : null, loaded, loaded ? targetVersion : 'Demo mode (model missing)');
         const locked = sharedVisionEngine.getLockedInputSize();
         setLockedInputSize(locked);
         if (locked) setInputSize(locked);
@@ -121,7 +145,7 @@ export default function DetectPage({ role, activeModel, onDetectionResult, t }: 
     return () => {
       cancelled = true;
     };
-  }, [activeModel?.onnxUrl, activeModel?.version, activeModel?.classes, activeModel?.inputSize]);
+  }, [activeModel?.onnxUrl, activeModel?.version, activeModel?.classes, activeModel?.inputSize, modelLoadAttempt, onModelStatusChange]);
 
   useEffect(() => {
     sharedVisionEngine.updateConfig({ inputSize, slicedInference, autoDeblur, indianCueGate });
@@ -130,17 +154,25 @@ export default function DetectPage({ role, activeModel, onDetectionResult, t }: 
   const handleSwitchBuiltInModel = async (mode: 'balanced' | 'strict') => {
     setStatusError(null);
     setIsLoadingModel(true);
+    setModelLoadProgress(0);
     const url = mode === 'strict' ? STRICT_INDIAN_MODEL_URL : STARTER_INDIAN_MODEL_URL;
     const version = mode === 'strict' ? STRICT_INDIAN_MODEL_VERSION : STARTER_INDIAN_MODEL_VERSION;
+    publishModelStatus(true, 0, false, version);
     const ok = await sharedVisionEngine.loadModelFromUrl(
       url,
       version,
       ['ambulance', 'fire_truck', 'police', 'disaster_rescue'],
-      416
+      416,
+      (progress) => {
+        setModelLoadProgress(progress);
+        publishModelStatus(true, progress, false, version);
+      }
     );
     setIsLoadingModel(false);
     setIsDemoMode(!ok);
     setModelStatus(ok ? version : 'v0.0.0-demo (ONNX unavailable)');
+    setModelLoadProgress(ok ? 100 : null);
+    publishModelStatus(false, ok ? 100 : null, ok, ok ? version : 'Demo mode (model missing)');
     const locked = sharedVisionEngine.getLockedInputSize();
     setLockedInputSize(locked);
     if (locked) setInputSize(locked);
@@ -204,20 +236,34 @@ export default function DetectPage({ role, activeModel, onDetectionResult, t }: 
     if (!file) return;
     setStatusError(null);
     setIsLoadingModel(true);
-    const buffer = await file.arrayBuffer();
-    const ok = await sharedVisionEngine.loadModelFromBuffer(buffer, file.name);
-    setIsLoadingModel(false);
-    if (ok) {
-      setIsDemoMode(false);
-      setModelStatus(file.name);
-      const locked = sharedVisionEngine.getLockedInputSize();
-      setLockedInputSize(locked);
-      if (locked) setInputSize(locked);
-    } else {
+    setModelLoadProgress(0);
+    publishModelStatus(true, 0, false, file.name);
+    try {
+      const buffer = await file.arrayBuffer();
+      const ok = await sharedVisionEngine.loadModelFromBuffer(buffer, file.name);
+      setIsLoadingModel(false);
+      if (ok) {
+        setIsDemoMode(false);
+        setModelStatus(file.name);
+        setModelLoadProgress(100);
+        publishModelStatus(false, 100, true, file.name);
+        const locked = sharedVisionEngine.getLockedInputSize();
+        setLockedInputSize(locked);
+        if (locked) setInputSize(locked);
+      } else {
+        setIsDemoMode(true);
+        setModelLoadProgress(null);
+        publishModelStatus(false, null, false, 'Demo mode (model missing)');
+        setStatusError(
+          'Could not load this ONNX file. Make sure it is a YOLOv8/ONNX opset 12+ export from /ml/export_onnx.py.'
+        );
+      }
+    } catch {
+      setIsLoadingModel(false);
       setIsDemoMode(true);
-      setStatusError(
-        'Could not load this ONNX file. Make sure it is a YOLOv8/ONNX opset 12+ export from /ml/export_onnx.py.'
-      );
+      setModelLoadProgress(null);
+      publishModelStatus(false, null, false, 'Demo mode (model missing)');
+      setStatusError('Could not read the selected ONNX file. Choose a valid model file and retry.');
     }
   };
 
@@ -430,6 +476,15 @@ export default function DetectPage({ role, activeModel, onDetectionResult, t }: 
             <p className="text-xs text-indigo-700 dark:text-indigo-300">
               Initializing WebAssembly runtime for 108 Ambulance, Fire Tender, Dial 100/112 Police &amp; NDRF Rescue detection.
             </p>
+            <progress
+              className="w-full h-2 mt-2"
+              aria-label="ONNX model download progress"
+              max={100}
+              value={modelLoadProgress ?? undefined}
+            />
+            {modelLoadProgress !== null && (
+              <p className="text-xs text-indigo-700 dark:text-indigo-300">{modelLoadProgress}% downloaded</p>
+            )}
           </div>
         </div>
       ) : isDemoMode ? (
@@ -453,6 +508,9 @@ export default function DetectPage({ role, activeModel, onDetectionResult, t }: 
             <span>Load .onnx Model</span>
             <input type="file" accept=".onnx" className="hidden" onChange={handleLocalOnnxUpload} />
           </label>
+          <button type="button" className="touch-target px-4 py-2.5 rounded-xl border border-amber-500 text-amber-900 dark:text-amber-100 font-semibold text-sm" onClick={() => setModelLoadAttempt((attempt) => attempt + 1)}>
+            Retry model load
+          </button>
         </div>
       ) : (
         <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
