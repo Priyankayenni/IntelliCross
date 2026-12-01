@@ -6,17 +6,13 @@ export default defineConfig({
   base: './',
   plugins: [react()],
   server: {
-    host: '0.0.0.0',
     port: 5173,
-    allowedHosts: true,
     hmr: {
       overlay: false,
     },
   },
   preview: {
-    host: '0.0.0.0',
     port: 4173,
-    allowedHosts: true,
   },
   optimizeDeps: {
     exclude: ['onnxruntime-web'],
