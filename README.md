@@ -91,7 +91,9 @@ firebase deploy --only hosting --project intellicross-56608
 firebase deploy --only firestore:rules,firestore:indexes --project intellicross-56608
 ```
 
-The configured project target is in `.firebaserc`. The expected default hosts are `https://intellicross-56608.web.app` and `https://intellicross-56608.firebaseapp.com`; this repository has **not** been deployed, so availability is unverified. A Hosting preview channel can be created with `firebase hosting:channel:deploy preview --project intellicross-56608` after `firebase login`. No live deployment is performed by this project setup.
+The configured project target is in `.firebaserc`. The default live hosts are `https://intellicross-56608.web.app` and `https://intellicross-56608.firebaseapp.com`; the live channel was not changed during deployment work. A Firebase Hosting preview was deployed on 2026-12-01 at [universal-deploy-preview](https://intellicross-56608--universal-deploy-preview-hggbompl.web.app), expiring on 2026-12-08. The root, `/detect` rewrite, and both model asset endpoints returned HTTP 200. Firebase Anonymous Auth returned `auth/configuration-not-found` in the preview, so Firestore-backed sync is not verified until Authentication is configured in the Firebase Console.
+
+To finish preview Firebase connectivity, open **Firebase Console → Authentication → Get started / Sign-in method**, enable the **Anonymous** provider, then under **Authentication → Settings → Authorized domains** add `intellicross-56608--universal-deploy-preview-hggbompl.web.app`. Reload the preview and verify its status changes to Firestore connected. The preview deploy command is `firebase hosting:channel:deploy universal-deploy-preview --project intellicross-56608 --expires 7d`. Do not deploy the live channel until you explicitly approve it.
 
 For a custom domain, use **Firebase Console → Hosting → Add custom domain**, enter the domain, add the exact DNS records Firebase provides, and wait until Hosting reports the domain and TLS certificate as active.
 
