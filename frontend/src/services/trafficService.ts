@@ -16,7 +16,7 @@ import {
   deleteDoc,
   runTransaction,
 } from 'firebase/firestore';
-import { firestoreDb, getFirebaseStatus, USE_FIREBASE, ensureAnonymousAuth } from '../lib/firebase';
+import { firestoreDb, firebaseAuth, getFirebaseStatus, USE_FIREBASE, ensureAnonymousAuth } from '../lib/firebase';
 import { localStore, type CollectionName } from './localStore';
 import { calculateDynamicRoute } from '../lib/trafficEngine';
 import {
@@ -100,13 +100,11 @@ export function subscribeCollection<T extends { id: string }>(
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let retryDelay = 1000;
   let hasServerSnapshot = false;
-
-  // Ensure silent anonymous auth before attaching snapshot listener
-  ensureAnonymousAuth().catch(() => {});
+  let authReady = false;
 
   const colRef = collection(firestoreDb, colName);
   const attachListener = () => {
-    if (!active) return;
+    if (!active || !authReady) return;
     updateFirestoreListener(listenerId, 'connecting');
     unsubFirestore?.();
     unsubFirestore = onSnapshot(
@@ -144,15 +142,51 @@ export function subscribeCollection<T extends { id: string }>(
         if (active && !retryTimer) {
           retryTimer = setTimeout(() => {
             retryTimer = null;
-            attachListener();
+            startAfterAuth();
             retryDelay = Math.min(retryDelay * 2, 30000);
           }, retryDelay);
         }
       }
     );
   };
+
+  const startAfterAuth = () => {
+    if (!active) return;
+    updateFirestoreListener(listenerId, 'connecting');
+    ensureAnonymousAuth()
+      .then(() => {
+        if (!active) return;
+        if (!firebaseAuth?.currentUser) {
+          updateFirestoreListener(listenerId, 'offline');
+          if (!unsubFallback) unsubFallback = localStore.subscribe<T>(colName, onData);
+          if (!retryTimer) {
+            retryTimer = setTimeout(() => {
+              retryTimer = null;
+              retryDelay = Math.min(retryDelay * 2, 30000);
+              startAfterAuth();
+            }, retryDelay);
+          }
+          return;
+        }
+        authReady = true;
+        attachListener();
+      })
+      .catch((err: Error) => {
+        console.warn('[IntelliCross] Firebase authentication unavailable, using local store:', err);
+        updateFirestoreListener(listenerId, 'offline');
+        if (!unsubFallback) unsubFallback = localStore.subscribe<T>(colName, onData);
+        if (!retryTimer) {
+          retryTimer = setTimeout(() => {
+            retryTimer = null;
+            retryDelay = Math.min(retryDelay * 2, 30000);
+            startAfterAuth();
+          }, retryDelay);
+        }
+      });
+  };
+
   updateFirestoreListener(listenerId, 'connecting');
-  attachListener();
+  startAfterAuth();
 
   return () => {
     active = false;

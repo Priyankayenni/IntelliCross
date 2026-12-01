@@ -89,8 +89,9 @@ export function getFirebaseStatus(): FirebaseConfigState {
 }
 
 let cachedUid: string | null = null;
+let anonymousAuthPromise: Promise<string> | null = null;
 
-export async function ensureAnonymousAuth(): Promise<string> {
+export function ensureAnonymousAuth(): Promise<string> {
   if (!auth) {
     let localUid = typeof window !== 'undefined' ? localStorage.getItem('ic_local_uid') : null;
     if (!localUid) {
@@ -98,15 +99,17 @@ export async function ensureAnonymousAuth(): Promise<string> {
       if (typeof window !== 'undefined') localStorage.setItem('ic_local_uid', localUid);
     }
     cachedUid = localUid;
-    return localUid;
+    return Promise.resolve(localUid);
   }
 
   if (auth.currentUser?.uid) {
     cachedUid = auth.currentUser.uid;
-    return auth.currentUser.uid;
+    return Promise.resolve(auth.currentUser.uid);
   }
 
-  return new Promise<string>((resolve) => {
+  if (anonymousAuthPromise) return anonymousAuthPromise;
+
+  anonymousAuthPromise = new Promise<string>((resolve) => {
     const unsubscribe = onAuthStateChanged(auth!, async (user: User | null) => {
       unsubscribe();
       if (user) {
@@ -125,7 +128,10 @@ export async function ensureAnonymousAuth(): Promise<string> {
         resolve(fallback);
       }
     });
+  }).finally(() => {
+    anonymousAuthPromise = null;
   });
+  return anonymousAuthPromise;
 }
 
 export function getCurrentUid(): string | null {
