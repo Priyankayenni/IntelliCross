@@ -55,6 +55,8 @@ html.dark {
 
 /* Text size scale options (WCAG friendly) */
 html {
+  width: 100%;
+  min-width: 0;
   font-size: 16px;
   scroll-behavior: smooth;
 }
@@ -70,6 +72,8 @@ html.text-size-xlarge {
 }
 
 body {
+  width: 100%;
+  min-width: 0;
   margin: 0;
   padding: 0;
   background-color: var(--ic-bg);
@@ -81,6 +85,11 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   transition: background-color 180ms ease, color 180ms ease;
+}
+
+#root {
+  width: 100%;
+  min-width: 0;
 }
 
 /* Accessible touch target helper (>= 48px) */

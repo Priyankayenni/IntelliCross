@@ -2,9 +2,7 @@ name: IntelliCross CI
 
 on:
   push:
-    branches: [main, firebase-migration]
   pull_request:
-    branches: [main, firebase-migration]
 
 jobs:
   frontend-checks:

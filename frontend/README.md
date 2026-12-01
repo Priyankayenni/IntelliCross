@@ -1,37 +1,28 @@
-# IntelliCross dashboard
+# IntelliCross Frontend
 
-React + Vite command console for city operators. Connects to the
-backend's `/ws/telemetry` WebSocket and renders live intersection
-state, traffic density per approach, and the preemption event log.
+React + Vite static web app. Built-in ONNX vision models and ONNX Runtime WebAssembly assets are served from this app's own origin. Firebase is optional at build time; without its `VITE_FIREBASE_*` configuration, the app uses local demo data.
 
-## Quick start
+## Local Development
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-Runs at http://localhost:5173 and expects the backend at
-`ws://localhost:8000/ws/telemetry` by default. Override with:
+Configure Firebase or optional service endpoints in an untracked `.env.local`, using `.env.example` as the placeholder template. No local backend is required for the static app.
+
+## Routes and Model Assets
+
+URL-backed pages include `/detect`, `/sound`, `/driver`, `/hospital`, `/data-studio`, and `/model-manager`. Static-host rewrites are provided in the repository's Firebase/Vercel configs and `public/_redirects`.
+
+The built-in models live in `public/models/`. The Vite build emits ONNX Runtime's WASM binary as a same-origin asset. See the repository-root [README](../README.md) for deployment instructions, environment variables, model sizes, browser support status, and limitations.
+
+## Checks
 
 ```bash
-# .env.local
-VITE_WS_URL=ws://your-backend-host:8000/ws/telemetry
-```
-
-## What's in here
-
-- `src/hooks/useTelemetry.js` — WebSocket connection with auto-reconnect/backoff
-- `src/components/IntersectionView.jsx` — live SVG signal-head visualization per approach
-- `src/components/EmergencyBanner.jsx` — alert strip when an emergency vehicle is inbound
-- `src/components/DensityPanel.jsx` — per-approach queued-vehicle bar chart
-- `src/components/EventLog.jsx` — running log of issued preemption commands
-- `src/components/StatusStrip.jsx` — top bar: phase, mode, FPS, connection state
-
-## Build
-
-```bash
+npm run test:run
+npm run typecheck
+npm run lint
 npm run build
+npm run preview
 ```
-
-Outputs static files to `dist/` — deploy behind any static host/CDN, pointed at your backend's WebSocket URL.

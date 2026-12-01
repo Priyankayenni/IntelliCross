@@ -30,8 +30,6 @@ export interface HospitalSelectionResult {
   rerouteReason: string | null;
 }
 
-const DEFAULT_OSRM = 'https://router.project-osrm.org';
-
 /**
  * Filter candidate hospitals by ED capability, specialty match, and available beds.
  */
@@ -106,7 +104,10 @@ export async function fetchRealTravelRoute(
     return estimateRoadTravelTimeFallback(fromLat, fromLng, hospital, density);
   }
 
-  const baseUrl = (import.meta.env?.VITE_OSRM_URL || DEFAULT_OSRM).replace(/\/+$/, '');
+  const baseUrl = (import.meta.env?.VITE_OSRM_URL || '').trim().replace(/\/+$/, '');
+  if (!baseUrl) {
+    return estimateRoadTravelTimeFallback(fromLat, fromLng, hospital, density);
+  }
   const url = `${baseUrl}/route/v1/driving/${fromLng},${fromLat};${hospital.longitude},${hospital.latitude}?overview=full&geometries=geojson&steps=true`;
 
   const controller = new AbortController();

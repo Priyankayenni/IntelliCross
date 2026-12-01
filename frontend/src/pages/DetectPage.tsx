@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import {
   Camera,
@@ -84,7 +84,7 @@ export default function DetectPage({ role, activeModel, onDetectionResult, onMod
   const rafRef = useRef<number | null>(null);
   const runningRef = useRef<boolean>(false);
 
-  const publishModelStatus = (loading: boolean, progress: number | null, loaded: boolean, version: string) => {
+  const publishModelStatus = useCallback((loading: boolean, progress: number | null, loaded: boolean, version: string) => {
     onModelStatusChange?.({
       loading,
       progress,
@@ -92,7 +92,7 @@ export default function DetectPage({ role, activeModel, onDetectionResult, onMod
       version,
       provider: loaded ? sharedVisionEngine.getExecutionProvider() : 'none',
     });
-  };
+  }, [onModelStatusChange]);
 
   // Auto-load promoted ONNX model OR default Indian EV Starter ONNX model (/models/intellicross_india_v1.onnx)
   useEffect(() => {
@@ -145,7 +145,7 @@ export default function DetectPage({ role, activeModel, onDetectionResult, onMod
     return () => {
       cancelled = true;
     };
-  }, [activeModel?.onnxUrl, activeModel?.version, activeModel?.classes, activeModel?.inputSize, modelLoadAttempt, onModelStatusChange]);
+  }, [activeModel?.onnxUrl, activeModel?.version, activeModel?.classes, activeModel?.inputSize, modelLoadAttempt, publishModelStatus]);
 
   useEffect(() => {
     sharedVisionEngine.updateConfig({ inputSize, slicedInference, autoDeblur, indianCueGate });

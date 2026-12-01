@@ -523,10 +523,10 @@ export default function App() {
       : t.statusLocalDemo;
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen min-w-0 flex flex-col">
       {/* Row 1: Clean WunderUI Top Navigation Bar (Dark-First + Smooth Light Mode) */}
-      <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#0b1222]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/90">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-30 w-full min-w-0 bg-white/95 dark:bg-[#0b1222]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/90">
+        <div className="max-w-7xl min-w-0 mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           {/* Brand Logo (Left) */}
           <div className="flex items-center gap-2.5 shrink-0">
             <img
@@ -614,7 +614,7 @@ export default function App() {
         {/* Mobile / Tablet Scrollable Navigation Strip */}
         <nav
           aria-label="Mobile navigation"
-          className="lg:hidden px-4 pb-2.5 flex items-center gap-1.5 overflow-x-auto border-t border-slate-100 dark:border-slate-800/80 pt-2"
+          className="lg:hidden w-full min-w-0 px-4 pb-2.5 flex items-center gap-1.5 overflow-x-auto border-t border-slate-100 dark:border-slate-800/80 pt-2"
         >
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -639,7 +639,7 @@ export default function App() {
       </header>
 
       {/* Main Content Container (Calm spacing, zero crowding) */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      <main className="flex-1 min-w-0 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         {/* Row 2: WunderUI Calm Greeting + Always-Visible Panic-Proof Emergency Actions */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
@@ -647,7 +647,7 @@ export default function App() {
               Hello, {roleMeta.name}
             </h1>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-              <span className="inline-flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-300">
+              <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 font-medium text-amber-700 dark:text-amber-300">
                 <span className="w-2 h-2 rounded-full bg-amber-500" />
                 {t.prototypeBanner}
               </span>
@@ -701,18 +701,18 @@ export default function App() {
                   </button>
                 </span>
               )}
-              <details className="basis-full text-xs">
+              <details className="basis-full min-w-0 max-w-full text-xs">
                 <summary>Browser compatibility</summary>
-                <ul className="flex flex-wrap gap-x-3 gap-y-1 pt-1">
-                  <li>Camera: {browserCapabilities.camera ? 'supported' : 'unavailable; use HTTPS and allow access'}</li>
-                  <li>Microphone: {browserCapabilities.microphone ? 'supported' : 'unavailable; use HTTPS and allow access'}</li>
-                  <li>Web Audio: {browserCapabilities.audio ? 'supported' : 'unavailable'}</li>
-                  <li>WebAssembly: {browserCapabilities.webAssembly ? 'supported' : 'unavailable'}</li>
-                  <li>WASM threads: {browserCapabilities.wasmThreads ? 'available' : 'unavailable; single-thread inference may be slower'}</li>
-                  <li>WebGL: {browserCapabilities.webgl ? 'supported' : 'unavailable'}</li>
-                  <li>WebGPU: {browserCapabilities.webgpu ? 'available' : 'not available; CPU/WASM fallback will be used'}</li>
+                <ul className="flex w-full min-w-0 max-w-full flex-wrap gap-x-3 gap-y-1 pt-1">
+                  <li className="min-w-0 max-w-full">Camera: {browserCapabilities.camera ? 'supported' : 'unavailable; use HTTPS and allow access'}</li>
+                  <li className="min-w-0 max-w-full">Microphone: {browserCapabilities.microphone ? 'supported' : 'unavailable; use HTTPS and allow access'}</li>
+                  <li className="min-w-0 max-w-full">Web Audio: {browserCapabilities.audio ? 'supported' : 'unavailable'}</li>
+                  <li className="min-w-0 max-w-full">WebAssembly: {browserCapabilities.webAssembly ? 'supported' : 'unavailable'}</li>
+                  <li className="min-w-0 max-w-full">WASM threads: {browserCapabilities.wasmThreads ? 'available' : 'unavailable; single-thread inference may be slower'}</li>
+                  <li className="min-w-0 max-w-full">WebGL: {browserCapabilities.webgl ? 'supported' : 'unavailable'}</li>
+                  <li className="min-w-0 max-w-full">WebGPU: {browserCapabilities.webgpu ? 'available' : 'not available; CPU/WASM fallback will be used'}</li>
                   {!browserCapabilities.camera || !browserCapabilities.microphone || !browserCapabilities.webAssembly ? (
-                    <li>Your browser may not support all IntelliCross features. Try a current version of Chrome, Edge, Firefox, or Safari over HTTPS.</li>
+                    <li className="min-w-0 max-w-full">Your browser may not support all IntelliCross features. Try a current version of Chrome, Edge, Firefox, or Safari over HTTPS.</li>
                   ) : null}
                 </ul>
               </details>

@@ -444,40 +444,51 @@ export class BrowserVisionEngine {
     url: string,
     onProgress?: (progress: number | null) => void
   ): Promise<Uint8Array> {
-    const response = await fetch(url, { cache: 'force-cache' });
-    if (!response.ok) throw new Error(`Model request failed with status ${response.status}`);
-
-    const total = Number(response.headers.get('content-length'));
-    if (!response.body) {
-      const buffer = await response.arrayBuffer();
-      onProgress?.(100);
-      return new Uint8Array(buffer);
-    }
-
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let received = 0;
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (!value) continue;
-        chunks.push(value);
-        received += value.byteLength;
-        onProgress?.(total > 0 ? Math.min(100, Math.round((received / total) * 100)) : null);
+    const readResponse = async (response: Response): Promise<Uint8Array> => {
+      if (!response.ok) throw new Error(`Model request failed with status ${response.status}`);
+      const total = Number(response.headers.get('content-length'));
+      if (!response.body) {
+        const buffer = await response.arrayBuffer();
+        onProgress?.(100);
+        return new Uint8Array(buffer);
       }
-    } finally {
-      reader.releaseLock();
-    }
 
-    const model = new Uint8Array(received);
-    let offset = 0;
-    for (const chunk of chunks) {
-      model.set(chunk, offset);
-      offset += chunk.byteLength;
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let received = 0;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!value) continue;
+          chunks.push(value);
+          received += value.byteLength;
+          onProgress?.(total > 0 ? Math.min(100, Math.round((received / total) * 100)) : null);
+        }
+      } finally {
+        reader.releaseLock();
+      }
+
+      const model = new Uint8Array(received);
+      let offset = 0;
+      for (const chunk of chunks) {
+        model.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      onProgress?.(100);
+      return model;
+    };
+
+    let lastError: unknown;
+    for (const cache of ['force-cache', 'no-store'] as const) {
+      try {
+        return await readResponse(await fetch(url, { cache }));
+      } catch (error) {
+        lastError = error;
+        if (cache === 'force-cache') onProgress?.(0);
+      }
     }
-    onProgress?.(100);
-    return model;
+    throw lastError;
   }
 
   async loadModelFromUrl(

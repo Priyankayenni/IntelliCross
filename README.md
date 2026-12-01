@@ -68,13 +68,95 @@ cd frontend
 npm run seed:firestore
 ```
 
-### Deploy Frontend to Vercel (Recommended)
+## Static Deployment
 
-1. Import this repository in Vercel with **Root Directory** set to `frontend`.
-2. Add your `VITE_FIREBASE_*` (and optional `VITE_CLOUDINARY_*`, `VITE_ENABLE_ADMIN`, `VITE_ADMIN_PASSCODE`) environment variables in Vercel Project Settings.
-3. Keep `VITE_ENABLE_ADMIN=false` on public production builds if you want Admin pages completely excluded from public visitors.
+The frontend is a static Vite app. Firebase Hosting is the primary target; Vercel is the backup. Neither deployment needs the legacy FastAPI backend. SPA rewrites, CSP/security headers, MIME types for ONNX/WASM, cache policy, and `_redirects` are included. The Vite bundle uses a relative base for root and sub-path hosting.
 
-*(Firebase Hosting fallback is also configured in `firebase.json` + `.firebaserc` for `intellicross-56608`.)*
+### Firebase Hosting (Primary)
+
+1. In Firebase Console, open project `intellicross-56608`, add a Web App, create/enable Firestore, and enable **Anonymous** sign-in in Authentication.
+2. Copy the Web App config into the Firebase Hosting build environment as the `VITE_FIREBASE_*` variables below. These are public client configuration values, not service-account credentials.
+3. From the repository root, install/build and deploy Hosting:
+
+```bash
+npm --prefix frontend ci
+npm --prefix frontend run build
+firebase login
+firebase deploy --only hosting --project intellicross-56608
+```
+
+4. To deploy Firestore rules/indexes separately after reviewing them:
+
+```bash
+firebase deploy --only firestore:rules,firestore:indexes --project intellicross-56608
+```
+
+The configured project target is in `.firebaserc`. The expected default hosts are `https://intellicross-56608.web.app` and `https://intellicross-56608.firebaseapp.com`; this repository has **not** been deployed, so availability is unverified. A Hosting preview channel can be created with `firebase hosting:channel:deploy preview --project intellicross-56608` after `firebase login`. No live deployment is performed by this project setup.
+
+For a custom domain, use **Firebase Console → Hosting → Add custom domain**, enter the domain, add the exact DNS records Firebase provides, and wait until Hosting reports the domain and TLS certificate as active.
+
+### Vercel (Backup)
+
+1. Import the Git repository and set **Root Directory** to the repository root (`.`), not `frontend`.
+2. Use Framework Preset **Vite**. The checked-in `vercel.json` installs with `cd frontend && npm ci`, builds with `cd frontend && npm run build`, and publishes `frontend/dist`.
+3. Add the environment variables listed below to **Production**, and also **Preview** if preview deployments should connect to Firebase. Redeploy after changing build-time variables.
+
+### Environment Variables
+
+Start from `frontend/.env.example`; it contains placeholders only. Set Firebase values in the host's build environment or in an untracked `frontend/.env.local` for local work:
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `VITE_FIREBASE_API_KEY` | For Firebase | Firebase Web App config; public client value |
+| `VITE_FIREBASE_AUTH_DOMAIN` | For Firebase | Usually `<project-id>.firebaseapp.com` |
+| `VITE_FIREBASE_PROJECT_ID` | For Firebase | `intellicross-56608` |
+| `VITE_FIREBASE_MESSAGING_SENDER_ID` | For Firebase | Firebase Web App config |
+| `VITE_FIREBASE_APP_ID` | For Firebase | Firebase Web App config |
+| `VITE_FIREBASE_MEASUREMENT_ID` | No | Optional Analytics config |
+| `VITE_USE_FIREBASE` | No | Defaults to `true`; set `false` for local-only store |
+| `VITE_ENABLE_ADMIN` | Production opt-in | Defaults to hidden in production; requires a passcode to show Admin UI |
+| `VITE_ADMIN_PASSCODE` | Only if Admin enabled | Shared client-side gate, **not authentication**; visible in the downloaded bundle |
+| `VITE_OSRM_URL` | No | Optional OSRM route endpoint; absent value uses local estimated routes |
+| `VITE_CLOUDINARY_CLOUD_NAME` / `VITE_CLOUDINARY_UPLOAD_PRESET` | No | Optional unsigned media uploads |
+| `VITE_SOUND_MODEL_URL` | No | Optional external sound ONNX model; not required for built-in vision models |
+| `VITE_API_URL` / `VITE_WS_URL` | No | Legacy backend only; no localhost fallback is configured |
+
+Never put service-account keys, private keys, or passwords into `VITE_*` variables. Anything with a `VITE_` prefix is shipped to the browser. Do not commit `.env.local`.
+
+### Model Sizes and Host Limits
+
+| Asset | Size |
+| --- | ---: |
+| `intellicross_india_v2.onnx` | 12,652,083 bytes (12.07 MiB) |
+| `intellicross_india_v3.onnx` | 12,652,096 bytes (12.07 MiB) |
+| ONNX Runtime JSEP WASM emitted by the build | 29,520,971 bytes (28.13 MiB) |
+
+Both ONNX files are below Firebase Hosting's 2 GB individual-file limit and Vercel Hobby's 100 MB static upload limit. Firebase Hosting currently includes 10 GB of storage and 10 GB/month of CDN transfer; Vercel Hobby currently includes the first 100 GB/month of Fast Data Transfer. These transfer allowances are shared across the account/project and can be consumed by repeat model downloads. No per-file limit problem is expected; monitor transfer use. Sources: [Firebase Hosting quotas](https://firebase.google.com/docs/hosting/usage-quotas-pricing), [Vercel limits](https://vercel.com/docs/limits), and [Vercel fair-use guidelines](https://vercel.com/docs/limits/fair-use-guidelines).
+
+### Browser Support Status
+
+| Browser/device | Status |
+| --- | --- |
+| VS Code integrated Chromium, desktop | Production preview and `/detect` deep-link/reload tested; v2 and v3 both loaded through WebGPU; camera capture started once; camera/microphone denied messages exercised with a simulated `NotAllowedError` |
+| 375 px Playwright viewport emulation | Not conclusive: the integrated browser reported a 515 px CSS document width despite a 375 px Playwright viewport setting. Narrow-phone layout and touch targets still need physical-device verification. |
+| Chrome stable, desktop | Not independently tested |
+| Edge, desktop | Not tested |
+| Firefox, desktop | Not tested |
+| Safari, desktop | Not tested |
+| Android Chrome | Not tested |
+| iOS Safari | Not tested |
+
+Camera and microphone require HTTPS (except secure localhost development) and a user gesture. Browser support is detected at startup; WebGPU/WebGL are optional and WASM is the fallback. Without cross-origin isolation, ONNX Runtime uses one WASM thread and inference may be slower. This app does not require `SharedArrayBuffer` or cross-origin isolation.
+
+### Limitations
+
+- This is a prototype, not a real traffic-control system. Signal changes are simulated; never connect it to live controllers.
+- The Admin passcode is checked in client code and can be extracted or bypassed. It does not protect data. Use real Firebase Authentication plus server-verified custom claims and restrictive Firestore rules before storing sensitive data.
+- The Firestore rules in this repository locally match all 17 app collections, but their deployed state has not been verified. Review and deploy them explicitly with the command above.
+- Hosting covers the static app only. Firestore, map tiles, optional OSRM routing, Google Fonts, optional Cloudinary uploads, and user-provided streams remain external services subject to their own availability, CORS, quotas, and terms.
+- The exact browser matrix above is not fully tested. Test camera/microphone permissions and narrow-screen touch targets on physical Android and iOS devices before relying on them.
+- The Firebase CLI was not available during this work; no Firebase preview or live deployment was made.
+- npm reports 10 unresolved dependency findings after the non-forced audit fix attempt. See [`DEPENDENCY-AUDIT.md`](DEPENDENCY-AUDIT.md); major-version changes were not applied.
 
 ---
 
@@ -110,4 +192,7 @@ npm run test:run     # Vitest unit tests (routing, green wave, combiner, hospita
 npm run typecheck    # TypeScript strict check
 npm run lint         # ESLint
 npm run build        # Production Vite bundle
+npm run preview      # Local production preview (SPA fallback and model assets)
 ```
+
+Firebase Hosting and Vercel compress supported text assets at their CDN edge; no custom compression step is required. ONNX/WASM binaries are served as binary assets with explicit MIME and cache headers.
