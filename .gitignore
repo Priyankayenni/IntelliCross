@@ -1,0 +1,44 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+!frontend/.env.example
+!backend/.env.example
+*serviceAccount*.json
+*firebase-adminsdk*.json
+*.pem
+*.key
+
+# Node / Frontend
+node_modules/
+frontend/node_modules/
+dist/
+frontend/dist/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Python / ML
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+ml/runs/
+ml/datasets/
+ml/weights/*.pt
+ml/weights/*.onnx
+!ml/weights/.gitkeep
+backend/traffic.db
+
+# Firebase / Vercel local state
+.firebase/
+.vercel/
+firebase-debug.log
+firestore-debug.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

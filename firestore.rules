@@ -1,0 +1,238 @@
+rules_version = '2';
+
+// IntelliCross Cloud Firestore Security Rules
+// ===========================================
+// Covers all 17 collections + classRegistry with role-based access,
+// strict field type checks, and payload size limits.
+//
+// HONEST SECURITY LIMITATION (No-Login / Anonymous Auth Architecture):
+// Because IntelliCross uses silent Anonymous Auth + a client-side role picker
+// (no passwords), these rules CAN enforce authenticated sessions, valid field types,
+// bounded string/array sizes, and simulated-signal flags, and prevent accidental
+// cross-role mistakes. However, WITHOUT real login/custom claims, a determined
+// user with browser DevTools could call Firestore directly to update their own
+// `users/{uid}.role` to "admin". Therefore:
+//   1. Keep VITE_ENABLE_ADMIN=false on public Vercel deployments.
+//   2. Use a private deployment (or upgrade Admin to real Firebase Email/Google Auth
+//      with custom claims) before storing sensitive production data.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function hasRole(r) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userDoc().data.role == r;
+    }
+
+    function isAnyRole(roles) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userDoc().data.role in roles;
+    }
+
+    function isValidString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isBoundedNumber(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    // 1. User profiles (each anonymous session can only read/write its own profile)
+    match /users/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow create, update: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.role in ['operator', 'driver', 'hospital', 'admin']
+        && request.resource.data.language in ['en', 'te', 'hi']
+        && request.resource.data.textSize in ['normal', 'large', 'xlarge']
+        && request.resource.data.keys().size() <= 16;
+      allow delete: if false;
+    }
+
+    // 2. Hospitals: Drivers CANNOT edit hospital records.
+    // Hospital staff can update beds only (cannot self-toggle `verified`); Admin has full control.
+    match /hospitals/{hospitalId} {
+      allow read: if isSignedIn();
+      allow create: if hasRole('admin');
+      allow update: if (
+          hasRole('admin')
+          || (hasRole('operator') && request.resource.data.verified == resource.data.verified)
+          || (hasRole('hospital')
+              && request.resource.data.verified == resource.data.verified
+              && request.resource.data.name == resource.data.name)
+        )
+        && isValidString(request.resource.data.name, 140)
+        && request.resource.data.hasED is bool
+        && request.resource.data.verified is bool
+        && isBoundedNumber(request.resource.data.availableEmergencyBeds, 0, 5000)
+        && isBoundedNumber(request.resource.data.latitude, -90, 90)
+        && isBoundedNumber(request.resource.data.longitude, -180, 180);
+      allow delete: if hasRole('admin');
+    }
+
+    // 3. Signals (ALWAYS simulatedOnly == true; prototype never controls real hardware)
+    match /signals/{signalId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAnyRole(['operator', 'admin'])
+        && request.resource.data.simulatedOnly == true
+        && request.resource.data.signal_states is list
+        && request.resource.data.signal_states.size() == 3;
+      allow delete: if hasRole('admin');
+    }
+
+    // 4. Corridors
+    match /corridors/{corridorId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAnyRole(['operator', 'admin'])
+        && isValidString(request.resource.data.name, 160)
+        && request.resource.data.node_order is list
+        && request.resource.data.node_order.size() <= 50;
+      allow delete: if hasRole('admin');
+    }
+
+    // 5. Active emergency vehicles: Drivers are STRICTLY READ-ONLY (cannot mutate routes/fleet).
+    // Hospital staff can only mark arrival (`status == 'arrived'`); Operator & Admin manage routes.
+    match /vehicles/{vehicleId} {
+      allow read: if isSignedIn();
+      allow create: if isAnyRole(['operator', 'admin'])
+        && isValidString(request.resource.data.callSign, 60)
+        && isBoundedNumber(request.resource.data.severity, 1, 5)
+        && isBoundedNumber(request.resource.data.speedKmph, 0, 180)
+        && request.resource.data.status in ['active', 'en_route', 'arrived', 'standby'];
+      allow update: if (
+          isAnyRole(['operator', 'admin'])
+          || (hasRole('hospital') && request.resource.data.status == 'arrived')
+        )
+        && isValidString(request.resource.data.callSign, 60)
+        && isBoundedNumber(request.resource.data.severity, 1, 5)
+        && isBoundedNumber(request.resource.data.speedKmph, 0, 180)
+        && request.resource.data.status in ['active', 'en_route', 'arrived', 'standby'];
+      allow delete: if hasRole('admin');
+    }
+
+    // 6. Alerts: Drivers can ONLY create open call/reroute requests (cannot confirm/dismiss/edit!)
+    match /alerts/{alertId} {
+      allow read: if isAnyRole(['operator', 'admin']);
+      allow create: if isAnyRole(['operator', 'driver', 'hospital', 'admin'])
+        && isValidString(request.resource.data.title, 180)
+        && isValidString(request.resource.data.plainReason, 600)
+        && request.resource.data.confidenceTier in ['high', 'medium', 'low']
+        && request.resource.data.status == 'open';
+      allow update: if isAnyRole(['operator', 'admin'])
+        && request.resource.data.status in ['open', 'confirmed', 'dismissed', 'resolved'];
+      allow delete: if hasRole('admin');
+    }
+
+    // 7. Detections
+    match /detections/{detectionId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+        && isValidString(request.resource.data.class_name, 60)
+        && isBoundedNumber(request.resource.data.confidence, 0, 1)
+        && request.resource.data.confidenceTier in ['high', 'medium', 'low']
+        && isValidString(request.resource.data.plainReason, 600);
+      allow delete: if hasRole('admin');
+    }
+
+    // 8. Incidents
+    match /incidents/{incidentId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAnyRole(['operator', 'hospital', 'driver', 'admin'])
+        && isValidString(request.resource.data.title, 200)
+        && request.resource.data.status in ['active', 'resolved']
+        && request.resource.data.timeline is list
+        && request.resource.data.timeline.size() <= 200;
+      allow delete: if hasRole('admin');
+    }
+
+    // 9. Contact logs (108 / 112 / hospital notifications)
+    match /contactLogs/{logId} {
+      allow read: if isAnyRole(['operator', 'hospital', 'admin']);
+      allow create: if isSignedIn()
+        && request.resource.data.action in ['call_108', 'call_112', 'hospital_notify']
+        && isValidString(request.resource.data.notes, 400);
+      allow update, delete: if hasRole('admin');
+    }
+
+    // 10. Feedback ("Was this correct? Yes/No")
+    match /feedback/{feedbackId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.wasCorrect is bool
+        && isValidString(request.resource.data.detectionId, 100);
+      allow update, delete: if hasRole('admin');
+    }
+
+    // 11-17. Admin-only ML & Data Studio collections
+    match /datasets/{datasetId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if hasRole('admin')
+        && (request.resource == null || (
+          isValidString(request.resource.data.version, 40)
+          && isValidString(request.resource.data.name, 140)
+        ));
+    }
+
+    match /images/{imageId} {
+      allow read: if isAnyRole(['operator', 'admin']);
+      allow create, update, delete: if hasRole('admin')
+        && (request.resource == null || (
+          isValidString(request.resource.data.filename, 180)
+          && request.resource.data.split in ['train', 'val', 'test']
+          && request.resource.data.isFrozenTest is bool
+        ));
+    }
+
+    match /labels/{labelId} {
+      allow read: if isAnyRole(['operator', 'admin']);
+      allow create, update, delete: if hasRole('admin')
+        && (request.resource == null || (
+          isValidString(request.resource.data.className, 60)
+          && request.resource.data.bboxNorm is list
+          && request.resource.data.bboxNorm.size() == 4
+        ));
+    }
+
+    match /audioClips/{clipId} {
+      allow read: if isAnyRole(['operator', 'admin']);
+      allow create: if isSignedIn()
+        && request.resource.data.consentGranted is bool
+        && (request.resource.data.consentGranted == true || request.resource.data.clipUrl == null || request.resource.data.clipUrl == '');
+      allow update, delete: if hasRole('admin');
+    }
+
+    match /models/{modelId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if hasRole('admin')
+        && (request.resource == null || (
+          isValidString(request.resource.data.version, 40)
+          && request.resource.data.status in ['candidate', 'active', 'previous', 'archived']
+        ));
+    }
+
+    match /modelEvaluations/{evalId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if hasRole('admin');
+    }
+
+    match /classRegistry/{classId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if hasRole('admin')
+        && (request.resource == null || (
+          isValidString(request.resource.data.key, 48)
+          && request.resource.data.isEmergency is bool
+        ));
+    }
+  }
+}

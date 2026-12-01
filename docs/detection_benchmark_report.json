@@ -1,0 +1,152 @@
+{
+  "model_tested": "yolov8s-oiv7 (Open Images V7 pretrained, 600 classes incl. Ambulance) + IntelliCross HSV Visual Clue Layer",
+  "note": "Baseline zero-custom-training test before running /ml/train.py on Indian emergency vehicles.",
+  "summary": {
+    "positive_images_total": 8,
+    "positive_emergency_detected": 2,
+    "positive_native_oiv7_ambulance_only": 0,
+    "negative_images_total": 2,
+    "negative_false_alarms": 0,
+    "negative_video_false_alarms": "0/15",
+    "video_5_of_8_confirmation": {
+      "ambulance": {
+        "detected_frames_of_8": 4,
+        "confirmed_5_of_8": false
+      },
+      "fire_truck": {
+        "detected_frames_of_8": 0,
+        "confirmed_5_of_8": false
+      },
+      "police": {
+        "detected_frames_of_8": 0,
+        "confirmed_5_of_8": false
+      },
+      "disaster_rescue": {
+        "detected_frames_of_8": 0,
+        "confirmed_5_of_8": false
+      }
+    }
+  },
+  "per_image": [
+    {
+      "file": "indian-108-ambulance-vehicle-on-road-1.jpg",
+      "description": "Indian 108 Ambulance (rear/side)",
+      "expected": "ambulance",
+      "raw_oiv7_top": "Van (0.783)",
+      "native_oiv7_ambulance": false,
+      "intellicross_prediction": "police_or_ambulance (0.489)",
+      "reason": "Vehicle + roof strobe (0.12) + red/white emergency livery",
+      "emergency_detected": true,
+      "pass": true,
+      "latency_ms": 1746.8
+    },
+    {
+      "file": "indian-108-ambulance-vehicle-on-road-2.jpg",
+      "description": "Indian 108 Ambulance fleet",
+      "expected": "ambulance",
+      "raw_oiv7_top": "Bus (0.752)",
+      "native_oiv7_ambulance": false,
+      "intellicross_prediction": "civilian / none",
+      "reason": "Civilian Bus (no emergency cues)",
+      "emergency_detected": false,
+      "pass": false,
+      "latency_ms": 219.8
+    },
+    {
+      "file": "fire-truck-emergency-vehicle-on-road-1.jpg",
+      "description": "Fire Truck w/ flashing blue lights",
+      "expected": "fire_truck",
+      "raw_oiv7_top": "Truck (0.866)",
+      "native_oiv7_ambulance": false,
+      "intellicross_prediction": "civilian / none",
+      "reason": "Civilian Truck (no emergency cues)",
+      "emergency_detected": false,
+      "pass": false,
+      "latency_ms": 227.5
+    },
+    {
+      "file": "fire-truck-emergency-vehicle-on-road-2.jpg",
+      "description": "Fire Truck speeding on city street",
+      "expected": "fire_truck",
+      "raw_oiv7_top": "Truck (0.698)",
+      "native_oiv7_ambulance": false,
+      "intellicross_prediction": "fire_truck (0.815)",
+      "reason": "Truck + crimson fire livery (24% red) + strobe 1.0",
+      "emergency_detected": true,
+      "pass": true,
+      "latency_ms": 160.1
+    },
+    {
+      "file": "indian-police-patrol-car-pcr-van-on-road-1.jpg",
+      "description": "Indian Police PCR Van (night)",
+      "expected": "police",
+      "raw_oiv7_top": "Car (0.307)",
+      "native_oiv7_ambulance": false,
+      "intellicross_prediction": "civilian / none",
+      "reason": "Civilian Car (no emergency cues)",
+      "emergency_detected": false,
+      "pass": false,
+      "latency_ms": 170.5
+    },
+    {
+      "file": "indian-police-patrol-car-pcr-van-on-road-2.jpg",
+      "description": "Indian Police PCR Van (day)",
+      "expected": "police",
+      "raw_oiv7_top": "Car (0.758)",
+      "native_oiv7_ambulance": false,
+      "intellicross_prediction": "civilian / none",
+      "reason": "Civilian Car (no emergency cues)",
+      "emergency_detected": false,
+      "pass": false,
+      "latency_ms": 173.8
+    },
+    {
+      "file": "emergency-disaster-response-rescue-truck-1.jpg",
+      "description": "112 Disaster Rescue Truck (Unimog)",
+      "expected": "disaster_rescue",
+      "raw_oiv7_top": "Truck (0.669)",
+      "native_oiv7_ambulance": false,
+      "intellicross_prediction": "civilian / none",
+      "reason": "Civilian Truck (no emergency cues)",
+      "emergency_detected": false,
+      "pass": false,
+      "latency_ms": 189.4
+    },
+    {
+      "file": "emergency-disaster-response-rescue-truck-2.jpg",
+      "description": "Emergency Rescue Unimog Truck",
+      "expected": "disaster_rescue",
+      "raw_oiv7_top": "Land vehicle (0.439)",
+      "native_oiv7_ambulance": false,
+      "intellicross_prediction": "civilian / none",
+      "reason": "Civilian Land vehicle (no emergency cues)",
+      "emergency_detected": false,
+      "pass": false,
+      "latency_ms": 209.4
+    },
+    {
+      "file": "normal-indian-road-traffic-cars-bus-no-e-1.jpg",
+      "description": "Normal Indian City Bus (Negative)",
+      "expected": "negative",
+      "raw_oiv7_top": "Bus (0.886)",
+      "native_oiv7_ambulance": false,
+      "intellicross_prediction": "civilian / none",
+      "reason": "Civilian Bus (no emergency cues)",
+      "emergency_detected": false,
+      "pass": true,
+      "latency_ms": 195.1
+    },
+    {
+      "file": "normal-indian-road-traffic-cars-bus-no-e-2.jpg",
+      "description": "Normal Indian Traffic Bus & Cars (Negative)",
+      "expected": "negative",
+      "raw_oiv7_top": "Bus (0.717)",
+      "native_oiv7_ambulance": false,
+      "intellicross_prediction": "civilian / none",
+      "reason": "Civilian Bus (no emergency cues)",
+      "emergency_detected": false,
+      "pass": true,
+      "latency_ms": 196.5
+    }
+  ]
+}

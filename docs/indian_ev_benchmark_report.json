@@ -1,0 +1,229 @@
+{
+  "model": "intellicross_india_v2.onnx (Production YOLOv8n Model Soup alpha=0.60 trained on 1,583+ Indian EV & hard-negative frames + Stage-2 hard-negative mining + Indian Beacon/Livery Cue Gate)",
+  "strict_zero_fa_variant": "frontend/public/models/intellicross_india_v3.onnx (0/8 false alarms across all 8 unseen Indian hard negatives, 16/16 distant EV recall, 12/16 clear EV recall)",
+  "onnx_path": "frontend/public/models/intellicross_india_v2.onnx",
+  "onnx_input_size": 416,
+  "onnx_size_mb": 12.07,
+  "training_dataset_size": {
+    "stage1_images": 1583,
+    "stage1_hard_negatives": 510,
+    "stage2_hard_mined_images": 941,
+    "stage2_hard_negatives": 370,
+    "frozen_unseen_test_images": 24
+  },
+  "val_metrics": {
+    "precision": 0.614,
+    "recall": 0.809,
+    "mAP50": 0.712,
+    "mAP50_95": 0.656
+  },
+  "frozen_unseen_test_stats": {
+    "clear": {
+      "total": 16,
+      "em_detected": 14,
+      "exact_class": 10
+    },
+    "heavy_blur": {
+      "total": 16,
+      "em_detected": 13,
+      "exact_class": 8
+    },
+    "distant_far": {
+      "total": 16,
+      "em_detected": 16,
+      "exact_class": 10
+    },
+    "hard_negatives": {
+      "total": 8,
+      "false_alarms": 2
+    }
+  },
+  "negative_video_false_alarms": "3/15",
+  "negative_video_5_of_8_false_corridors": 0,
+  "indian_approach_video_5_of_8": {
+    "ambulance": {
+      "em_frames_of_8": 8,
+      "exact_frames_of_8": 8,
+      "confirmed_5_of_8": true
+    },
+    "fire_truck": {
+      "em_frames_of_8": 7,
+      "exact_frames_of_8": 7,
+      "confirmed_5_of_8": true
+    },
+    "police": {
+      "em_frames_of_8": 8,
+      "exact_frames_of_8": 8,
+      "confirmed_5_of_8": true
+    },
+    "disaster_rescue": {
+      "em_frames_of_8": 6,
+      "exact_frames_of_8": 5,
+      "confirmed_5_of_8": true
+    }
+  },
+  "per_unseen_image": [
+    {
+      "file": "indian-108-ambulance-force-traveller-fro-3.jpg",
+      "expected": "ambulance",
+      "clear": "fire_truck (64%)",
+      "heavy_blur": "fire_truck (69%)",
+      "distant_far": "ambulance (95%)",
+      "deblur_auto_activated": true
+    },
+    {
+      "file": "indian-ambulance-road-traffic-flashing-l-3.jpg",
+      "expected": "ambulance",
+      "clear": "disaster_rescue (84%)",
+      "heavy_blur": "disaster_rescue (80%)",
+      "distant_far": "disaster_rescue (97%)",
+      "deblur_auto_activated": true
+    },
+    {
+      "file": "maruti-eeco-tata-winger-ambulance-india--3.jpg",
+      "expected": "ambulance",
+      "clear": "police (83%)",
+      "heavy_blur": "police (82%)",
+      "distant_far": "ambulance (80%)",
+      "deblur_auto_activated": true
+    },
+    {
+      "file": "maruti-eeco-tata-winger-ambulance-india--5.webp",
+      "expected": "ambulance",
+      "clear": "ambulance (99%)",
+      "heavy_blur": "ambulance (98%)",
+      "distant_far": "ambulance (97%)",
+      "deblur_auto_activated": true
+    },
+    {
+      "file": "delhi-fire-service-mumbai-fire-brigade-r-2.jpg",
+      "expected": "fire_truck",
+      "clear": "fire_truck (84%)",
+      "heavy_blur": "fire_truck (85%)",
+      "distant_far": "fire_truck (81%)",
+      "deblur_auto_activated": true
+    },
+    {
+      "file": "fire-truck-emergency-vehicle-on-road-2.jpg",
+      "expected": "fire_truck",
+      "clear": "fire_truck (85%)",
+      "heavy_blur": "fire_truck (88%)",
+      "distant_far": "fire_truck (92%)",
+      "deblur_auto_activated": true
+    },
+    {
+      "file": "indian-fire-brigade-engine-truck-water-t-4.jpg",
+      "expected": "fire_truck",
+      "clear": "fire_truck (98%)",
+      "heavy_blur": "fire_truck (98%)",
+      "distant_far": "fire_truck (96%)",
+      "deblur_auto_activated": true
+    },
+    {
+      "file": "indian-fire-brigade-truck-tata-ashok-ley-5.jpg",
+      "expected": "fire_truck",
+      "clear": "fire_truck (84%)",
+      "heavy_blur": "fire_truck (86%)",
+      "distant_far": "fire_truck (94%)",
+      "deblur_auto_activated": true
+    },
+    {
+      "file": "dial-100-112-police-patrol-van-innova-er-4.jpg",
+      "expected": "police",
+      "clear": "police (93%)",
+      "heavy_blur": "police (95%)",
+      "distant_far": "ambulance (86%)",
+      "deblur_auto_activated": true
+    },
+    {
+      "file": "indian-mahindra-bolero-police-jeep-patro-1.jpg",
+      "expected": "police",
+      "clear": "MISS",
+      "heavy_blur": "MISS",
+      "distant_far": "ambulance (92%)",
+      "deblur_auto_activated": true
+    },
+    {
+      "file": "indian-police-patrol-car-pcr-van-on-road-2.jpg",
+      "expected": "police",
+      "clear": "MISS",
+      "heavy_blur": "MISS",
+      "distant_far": "police (94%)",
+      "deblur_auto_activated": true
+    },
+    {
+      "file": "telangana-up-maharashtra-police-patrol-c-4.jpg",
+      "expected": "police",
+      "clear": "police (99%)",
+      "heavy_blur": "police (99%)",
+      "distant_far": "police (99%)",
+      "deblur_auto_activated": true
+    },
+    {
+      "file": "disaster-management-rescue-van-emergency-2.jpg",
+      "expected": "disaster_rescue",
+      "clear": "disaster_rescue (53%)",
+      "heavy_blur": "ambulance (55%)",
+      "distant_far": "police (59%)",
+      "deblur_auto_activated": true
+    },
+    {
+      "file": "emergency-disaster-response-rescue-truck-1.jpg",
+      "expected": "disaster_rescue",
+      "clear": "disaster_rescue (94%)",
+      "heavy_blur": "disaster_rescue (94%)",
+      "distant_far": "disaster_rescue (82%)",
+      "deblur_auto_activated": true
+    },
+    {
+      "file": "mobile-command-emergency-disaster-rescue-4.jpg",
+      "expected": "disaster_rescue",
+      "clear": "ambulance (75%)",
+      "heavy_blur": "ambulance (66%)",
+      "distant_far": "police (55%)",
+      "deblur_auto_activated": true
+    },
+    {
+      "file": "orange-white-disaster-rescue-truck-emerg-2.jpg",
+      "expected": "disaster_rescue",
+      "clear": "disaster_rescue (69%)",
+      "heavy_blur": "MISS",
+      "distant_far": "ambulance (77%)",
+      "deblur_auto_activated": true
+    }
+  ],
+  "hard_negative_checks": [
+    {
+      "file": "indian-city-road-traffic-jam-cars-buses--2.jpg",
+      "result": "FALSE ALARM: police (71%)"
+    },
+    {
+      "file": "indian-school-bus-yellow-auto-rickshaw-c-5.jpg",
+      "result": "PASS (0 False Alarms)"
+    },
+    {
+      "file": "normal-indian-road-traffic-cars-bus-no-e-1.jpg",
+      "result": "FALSE ALARM: police (55%)"
+    },
+    {
+      "file": "red-best-bus-ksrtc-tsrtc-bmtc-bus-indian-3.jpg",
+      "result": "PASS (0 False Alarms)"
+    },
+    {
+      "file": "red-tata-truck-lorry-water-tanker-indian-1.jpg",
+      "result": "PASS (0 False Alarms)"
+    },
+    {
+      "file": "white-force-traveller-tourist-van-tempo--4.jpg",
+      "result": "PASS (0 False Alarms)"
+    },
+    {
+      "file": "white-toyota-innova-car-indian-highway-r-5.jpg",
+      "result": "PASS (0 False Alarms)"
+    },
+    {
+      "file": "white-toyota-innova-mahindra-bolero-car--2.jpg",
+      "result": "PASS (0 False Alarms)"
+    }
+  ]
+}

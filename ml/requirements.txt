@@ -1,0 +1,13 @@
+# IntelliCross Offline ML Pipeline Dependencies (/ml)
+# Run on a local GPU workstation or Google Colab (NOT inside Firebase).
+# LICENCE NOTE: Ultralytics YOLO is licensed under AGPL-3.0.
+
+ultralytics>=8.3.0
+albumentations>=1.4.18
+opencv-python-headless>=4.10.0
+onnx>=1.16.0
+onnxruntime>=1.19.0
+onnxslim>=0.1.35
+pyyaml>=6.0.2
+numpy>=1.26.0
+scikit-learn>=1.5.0

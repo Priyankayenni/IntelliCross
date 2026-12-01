@@ -1,0 +1,16 @@
+{
+  "name": "intellicross",
+  "version": "5.0.0",
+  "private": true,
+  "description": "IntelliCross - Emergency Vehicle Identification & Hospital Routing Platform",
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "preview": "npm --prefix frontend run preview",
+    "test": "npm --prefix frontend run test:run",
+    "lint": "npm --prefix frontend run lint",
+    "typecheck": "npm --prefix frontend run typecheck",
+    "seed": "npm --prefix frontend run seed",
+    "install:frontend": "npm --prefix frontend install"
+  }
+}

@@ -1,0 +1,268 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   IntelliCross Calm, Uncluttered WunderUI Design Tokens
+   Polished Dark Mode Default + Crisp Light Mode Toggle
+   ========================================================================== */
+:root {
+  --ic-bg: #f6f7fb;
+  --ic-bg-glow: radial-gradient(circle at 50% 0%, rgba(99, 102, 241, 0.06), transparent 55%);
+  --ic-surface: #ffffff;
+  --ic-surface-muted: #f8fafc;
+  --ic-surface-strong: #ffffff;
+  --ic-border: #e5e7eb;
+  --ic-border-strong: #d1d5db;
+  --ic-text: #0f172a;
+  --ic-text-secondary: #334155;
+  --ic-text-muted: #64748b;
+  --ic-accent: #4f46e5;
+  --ic-accent-soft: #eef2ff;
+  --ic-safe: #059669;
+  --ic-safe-soft: #ecfdf5;
+  --ic-warn: #d97706;
+  --ic-warn-soft: #fffbeb;
+  --ic-danger: #dc2626;
+  --ic-danger-soft: #fef2f2;
+  --ic-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 24px rgba(15, 23, 42, 0.04);
+  --ic-font-sans: 'Inter', 'Noto Sans Telugu', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+  --ic-font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --ic-touch-min: 48px;
+}
+
+html.dark {
+  --ic-bg: #090e1a;
+  --ic-bg-glow: radial-gradient(circle at 50% 0%, rgba(99, 102, 241, 0.12), transparent 52%);
+  --ic-surface: #111827;
+  --ic-surface-muted: #162033;
+  --ic-surface-strong: #0f172a;
+  --ic-border: rgba(148, 163, 184, 0.14);
+  --ic-border-strong: rgba(148, 163, 184, 0.24);
+  --ic-text: #f8fafc;
+  --ic-text-secondary: #cbd5e1;
+  --ic-text-muted: #94a3b8;
+  --ic-accent: #6366f1;
+  --ic-accent-soft: rgba(99, 102, 241, 0.16);
+  --ic-safe: #10b981;
+  --ic-safe-soft: rgba(16, 185, 129, 0.15);
+  --ic-warn: #f59e0b;
+  --ic-warn-soft: rgba(245, 158, 11, 0.15);
+  --ic-danger: #ef4444;
+  --ic-danger-soft: rgba(239, 68, 68, 0.15);
+  --ic-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 28px rgba(0, 0, 0, 0.38);
+}
+
+/* Text size scale options (WCAG friendly) */
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+}
+html.text-size-large {
+  font-size: 18px;
+}
+html.text-size-xlarge {
+  font-size: 20px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--ic-bg);
+  background-image: var(--ic-bg-glow);
+  background-attachment: fixed;
+  color: var(--ic-text);
+  font-family: var(--ic-font-sans);
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+/* Accessible touch target helper (>= 48px) */
+.touch-target {
+  min-height: var(--ic-touch-min);
+  min-width: var(--ic-touch-min);
+}
+
+/* Clean WunderUI Card Surface */
+.glass,
+.ic-card {
+  background-color: var(--ic-surface);
+  border: 1px solid var(--ic-border);
+  box-shadow: var(--ic-shadow);
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.glass-strong {
+  background-color: var(--ic-surface-strong);
+  border: 1px solid var(--ic-border-strong);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+}
+
+/* ==========================================================================
+   Safe Light-Mode Harmony for Dark-First Sub-Pages (Sound, Data Studio,
+   Model Manager, Settings, Detailed Telemetry) — preserves solid CTA buttons
+   and canvas stages with crisp WCAG 2.2 AA contrast!
+   ========================================================================== */
+html:not(.dark) main .text-white:not(.bg-red-600):not(.bg-red-500):not(.bg-indigo-600):not(.bg-blue-600):not(.bg-emerald-600):not(.bg-amber-600):not(.bg-sky-600):not(.bg-slate-900):not(.ic-solid-btn) {
+  color: #0f172a;
+}
+html:not(.dark) main .text-slate-200,
+html:not(.dark) main .text-slate-300 {
+  color: #334155;
+}
+html:not(.dark) main .text-slate-400,
+html:not(.dark) main .text-slate-500 {
+  color: #64748b;
+}
+html:not(.dark) main .bg-slate-900\/70,
+html:not(.dark) main .bg-slate-900\/80,
+html:not(.dark) main .bg-slate-900\/60,
+html:not(.dark) main .bg-slate-950\/60,
+html:not(.dark) main .bg-slate-950\/80 {
+  background-color: #f8fafc;
+}
+html:not(.dark) main .bg-slate-950:not(.ic-video-stage),
+html:not(.dark) main .bg-slate-900:not(a):not(button):not(.ic-video-stage) {
+  background-color: #ffffff;
+}
+html:not(.dark) main .bg-slate-800:not(button),
+html:not(.dark) main .bg-slate-800\/60 {
+  background-color: #f1f5f9;
+}
+html:not(.dark) main .border-slate-800,
+html:not(.dark) main .border-slate-800\/50,
+html:not(.dark) main .border-slate-700,
+html:not(.dark) main .border-slate-700\/50 {
+  border-color: #e2e8f0;
+}
+html:not(.dark) main .text-sky-300,
+html:not(.dark) main .text-sky-400 {
+  color: #4f46e5;
+}
+html:not(.dark) main .text-emerald-300,
+html:not(.dark) main .text-emerald-400 {
+  color: #059669;
+}
+html:not(.dark) main .text-amber-200,
+html:not(.dark) main .text-amber-300,
+html:not(.dark) main .text-amber-400 {
+  color: #b45309;
+}
+html:not(.dark) main .text-red-200,
+html:not(.dark) main .text-red-300,
+html:not(.dark) main .text-red-400 {
+  color: #dc2626;
+}
+/* Always keep crisp white text inside solid colored CTA buttons & badges */
+html:not(.dark) main .bg-red-600,
+html:not(.dark) main .bg-red-500,
+html:not(.dark) main .bg-indigo-600,
+html:not(.dark) main .bg-blue-600,
+html:not(.dark) main .bg-sky-600,
+html:not(.dark) main .bg-amber-600,
+html:not(.dark) main .bg-emerald-600,
+html:not(.dark) main a.bg-slate-900,
+html:not(.dark) main button.bg-slate-900,
+html:not(.dark) main .ic-solid-btn {
+  color: #ffffff !important;
+}
+html:not(.dark) main .bg-red-600 *,
+html:not(.dark) main .bg-red-500 *,
+html:not(.dark) main .bg-indigo-600 *,
+html:not(.dark) main .bg-blue-600 *,
+html:not(.dark) main .bg-sky-600 *,
+html:not(.dark) main .bg-amber-600 *,
+html:not(.dark) main .bg-emerald-600 *,
+html:not(.dark) main a.bg-slate-900 *,
+html:not(.dark) main button.bg-slate-900 *,
+html:not(.dark) main .ic-solid-btn * {
+  color: #ffffff !important;
+}
+html:not(.dark) main .ic-video-stage {
+  background-color: #0b1120 !important;
+  color: #f8fafc !important;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
+::selection {
+  background: rgba(99, 102, 241, 0.28);
+  color: inherit;
+}
+
+/* WCAG 2.2 AA Focus Visible */
+:focus-visible {
+  outline: 3px solid #6366f1;
+  outline-offset: 2px;
+}
+
+/* Leaflet styling & strict z-index isolation so map never overlaps headers/modals */
+.leaflet-container {
+  background: #f1f5f9;
+  font-family: inherit;
+  z-index: 0 !important;
+}
+html.dark .leaflet-container {
+  background: #0b1120;
+}
+.leaflet-pane,
+.leaflet-top,
+.leaflet-bottom {
+  z-index: 10 !important;
+}
+
+.leaflet-popup-content-wrapper {
+  background: var(--ic-surface);
+  border: 1px solid var(--ic-border-strong);
+  border-radius: 0.875rem;
+  color: var(--ic-text);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+.leaflet-popup-content {
+  color: var(--ic-text);
+}
+.leaflet-popup-tip {
+  background: var(--ic-surface);
+}
+
+/* Reduced motion (OS preference OR user setting) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
