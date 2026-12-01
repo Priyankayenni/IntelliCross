@@ -31,7 +31,7 @@ export default defineConfig({
           firebase: ['firebase/app', 'firebase/auth', 'firebase/firestore'],
           leaflet: ['leaflet', 'react-leaflet'],
           motion: ['framer-motion'],
-          onnx: ['onnxruntime-web'],
+          onnx: ['onnxruntime-web/all'],
         },
       },
     },

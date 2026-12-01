@@ -17,6 +17,7 @@ import {
   sharedSoundModel,
   type SirenFrameAnalysis,
 } from '../lib/sirenDetector';
+import { getMediaAccessError, getMediaUnavailableMessage } from '../lib/mediaAccess';
 import { uploadMediaFile } from '../services/mediaStorage';
 import { upsertDocument } from '../services/trafficService';
 import type { AudioClipRecord } from '../types/domain';
@@ -137,26 +138,31 @@ export default function SoundDetectorPage({ onSirenUpdate, t }: SoundDetectorPag
     stopListening();
     setErrorMsg(null);
     if (!navigator.mediaDevices?.getUserMedia) {
-      setErrorMsg('Microphone capture requires HTTPS or localhost in a modern browser.');
+      setErrorMsg(getMediaUnavailableMessage('microphone', window.isSecureContext));
       return;
     }
+    let stream: MediaStream | null = null;
+    let context: AudioContext | null = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-      const ctx = new AudioContext();
-      const source = ctx.createMediaStreamSource(stream);
-      const analyser = ctx.createAnalyser();
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      context = new AudioContext();
+      await context.resume();
+      const source = context.createMediaStreamSource(stream);
+      const analyser = context.createAnalyser();
       analyser.fftSize = 2048;
       analyser.smoothingTimeConstant = 0.65;
       source.connect(analyser);
 
       streamRef.current = stream;
-      audioCtxRef.current = ctx;
+      audioCtxRef.current = context;
       analyserRef.current = analyser;
       peakHistoryRef.current = [];
       setListening(true);
-      startAnalysisLoop(ctx, analyser);
-    } catch {
-      setErrorMsg('Microphone permission was denied. Allow microphone access in your browser bar and try again.');
+      startAnalysisLoop(context, analyser);
+    } catch (error) {
+      stream?.getTracks().forEach((track) => track.stop());
+      context?.close().catch(() => {});
+      setErrorMsg(getMediaAccessError(error, 'microphone'));
     }
   };
 
@@ -164,10 +170,17 @@ export default function SoundDetectorPage({ onSirenUpdate, t }: SoundDetectorPag
    * "Test with a sample siren" button — generates a 5-second sweeping 680–1450 Hz test siren
    * routed through the real FFT analyzer so beginners can see how the detector reacts.
    */
-  const handleTestSampleSiren = () => {
+  const handleTestSampleSiren = async () => {
     stopListening();
     setErrorMsg(null);
     const ctx = new AudioContext();
+    try {
+      await ctx.resume();
+    } catch {
+      ctx.close().catch(() => {});
+      setErrorMsg('Audio playback is blocked. Tap the test button again or check your browser audio settings.');
+      return;
+    }
     const osc = ctx.createOscillator();
     const lfo = ctx.createOscillator();
     const lfoGain = ctx.createGain();

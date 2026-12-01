@@ -44,8 +44,8 @@ describe('Indian EV Vision Engine (blur, distance & hard-negative guard)', () =>
     expect(DEFAULT_VISION_CONFIG.slicedInference).toBe(true);
     expect(DEFAULT_VISION_CONFIG.indianCueGate).toBe(true);
     expect(DEFAULT_VISION_CONFIG.inputSize).toBe(416);
-    expect(STARTER_INDIAN_MODEL_URL).toBe('/models/intellicross_india_v2.onnx');
-    expect(STRICT_INDIAN_MODEL_URL).toBe('/models/intellicross_india_v3.onnx');
+    expect(STARTER_INDIAN_MODEL_URL).toMatch(/models\/intellicross_india_v2\.onnx$/);
+    expect(STRICT_INDIAN_MODEL_URL).toMatch(/models\/intellicross_india_v3\.onnx$/);
   });
 
   it('measures higher Laplacian sharpness for crisp checkerboard than smooth blurry image', () => {

@@ -25,6 +25,7 @@ import {
   STRICT_INDIAN_MODEL_VERSION,
   type SupportedInputSize,
 } from '../lib/visionOnnx';
+import { getMediaAccessError, getMediaUnavailableMessage } from '../lib/mediaAccess';
 import { upsertDocument } from '../services/trafficService';
 import type { DetectionRecord, FeedbackRecord, ModelVersionRecord, UserRole } from '../types/domain';
 
@@ -324,11 +325,12 @@ export default function DetectPage({ role, activeModel, onDetectionResult, t }: 
     stopAllStreams();
     setStatusError(null);
     if (!navigator.mediaDevices?.getUserMedia) {
-      setStatusError('Camera access requires HTTPS or localhost in a modern browser.');
+      setStatusError(getMediaUnavailableMessage('camera', window.isSecureContext));
       return;
     }
+    let stream: MediaStream | null = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false,
       });
@@ -341,10 +343,10 @@ export default function DetectPage({ role, activeModel, onDetectionResult, t }: 
         await video.play();
         startContinuousVideoLoop('camera');
       }
-    } catch {
-      setStatusError(
-        'Camera permission was denied or no camera was found. Allow camera access in your browser bar and try again.'
-      );
+    } catch (error) {
+      stream?.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+      setStatusError(getMediaAccessError(error, 'camera'));
     }
   };
 

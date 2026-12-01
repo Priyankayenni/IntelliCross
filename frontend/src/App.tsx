@@ -171,6 +171,43 @@ const ROLE_LABELS: Record<UserRole, { name: string; subtitle: string; initials: 
   admin: { name: 'Administrator', subtitle: 'Data & Models', initials: 'AD' },
 };
 
+interface BrowserCapabilities {
+  secureContext: boolean;
+  camera: boolean;
+  microphone: boolean;
+  audio: boolean;
+  webAssembly: boolean;
+  webgl: boolean;
+  webgpu: boolean;
+  wasmThreads: boolean;
+}
+
+function inspectBrowserCapabilities(): BrowserCapabilities {
+  const secureContext = window.isSecureContext;
+  const mediaAvailable = secureContext && Boolean(navigator.mediaDevices?.getUserMedia);
+  let webgl = false;
+  try {
+    webgl = Boolean(document.createElement('canvas').getContext('webgl'));
+  } catch {
+    webgl = false;
+  }
+  return {
+    secureContext,
+    camera: mediaAvailable,
+    microphone: mediaAvailable,
+    audio: Boolean(window.AudioContext),
+    webAssembly: typeof WebAssembly !== 'undefined',
+    webgl,
+    webgpu: 'gpu' in navigator,
+    wasmThreads: window.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined',
+  };
+}
+
+function isSlowNetwork(): boolean {
+  const connection = (navigator as Navigator & { connection?: { effectiveType?: string } }).connection;
+  return connection?.effectiveType === 'slow-2g' || connection?.effectiveType === '2g';
+}
+
 export default function App() {
   const [prefs, setPrefs] = useState<StoredPrefs>(() => loadPrefs());
   const [rolePickerOpen, setRolePickerOpen] = useState<boolean>(() => !loadPrefs().role);
@@ -191,6 +228,25 @@ export default function App() {
   };
   const [helpOpen, setHelpOpen] = useState(false);
   const [userUid, setUserUid] = useState<string>('local-anon');
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine);
+  const [slowNetwork, setSlowNetwork] = useState(isSlowNetwork);
+  const [browserCapabilities] = useState(inspectBrowserCapabilities);
+
+  useEffect(() => {
+    const updateNetworkState = () => {
+      setIsOnline(navigator.onLine);
+      setSlowNetwork(isSlowNetwork());
+    };
+    const connection = (navigator as Navigator & { connection?: EventTarget }).connection;
+    window.addEventListener('online', updateNetworkState);
+    window.addEventListener('offline', updateNetworkState);
+    connection?.addEventListener('change', updateNetworkState);
+    return () => {
+      window.removeEventListener('online', updateNetworkState);
+      window.removeEventListener('offline', updateNetworkState);
+      connection?.removeEventListener('change', updateNetworkState);
+    };
+  }, []);
 
   // Real-time Firestore / Local subscriptions
   const [legacyTelemetry, setLegacyTelemetry] = useState<TelemetryPayload | null>(null);
@@ -586,6 +642,41 @@ export default function App() {
                 />
                 {statusText}
               </span>
+              <span className="inline-flex items-center gap-1.5" role="status" aria-live="polite">
+                <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-red-500'}`} />
+                {isOnline ? 'Online' : 'Offline'}
+              </span>
+              {!isOnline && (
+                <span className="inline-flex items-center gap-2 text-red-700 dark:text-red-300">
+                  Cloud sync and map services may be unavailable.
+                  <button type="button" className="underline" onClick={() => window.location.reload()}>
+                    Retry
+                  </button>
+                </span>
+              )}
+              {isOnline && slowNetwork && (
+                <span className="inline-flex items-center gap-2 text-amber-700 dark:text-amber-300">
+                  Slow network detected. Model and map loading may take longer.
+                  <button type="button" className="underline" onClick={() => window.location.reload()}>
+                    Retry
+                  </button>
+                </span>
+              )}
+              <details className="basis-full text-xs">
+                <summary>Browser compatibility</summary>
+                <ul className="flex flex-wrap gap-x-3 gap-y-1 pt-1">
+                  <li>Camera: {browserCapabilities.camera ? 'supported' : 'unavailable; use HTTPS and allow access'}</li>
+                  <li>Microphone: {browserCapabilities.microphone ? 'supported' : 'unavailable; use HTTPS and allow access'}</li>
+                  <li>Web Audio: {browserCapabilities.audio ? 'supported' : 'unavailable'}</li>
+                  <li>WebAssembly: {browserCapabilities.webAssembly ? 'supported' : 'unavailable'}</li>
+                  <li>WASM threads: {browserCapabilities.wasmThreads ? 'available' : 'unavailable; single-thread inference may be slower'}</li>
+                  <li>WebGL: {browserCapabilities.webgl ? 'supported' : 'unavailable'}</li>
+                  <li>WebGPU: {browserCapabilities.webgpu ? 'available' : 'not available; CPU/WASM fallback will be used'}</li>
+                  {!browserCapabilities.camera || !browserCapabilities.microphone || !browserCapabilities.webAssembly ? (
+                    <li>Your browser may not support all IntelliCross features. Try a current version of Chrome, Edge, Firefox, or Safari over HTTPS.</li>
+                  ) : null}
+                </ul>
+              </details>
             </div>
           </div>
 

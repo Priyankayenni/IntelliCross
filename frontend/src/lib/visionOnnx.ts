@@ -18,7 +18,7 @@
  *    "Demo mode, not real detection" whenever a real .onnx model is not loaded.
  */
 
-import * as ort from 'onnxruntime-web';
+import * as ort from 'onnxruntime-web/all';
 import { boxIoU, MultiFrameTracker, type BBox } from './tracker';
 import type { ConfidenceTier, DetectionRecord } from '../types/domain';
 
@@ -27,6 +27,12 @@ export const STARTER_INDIAN_MODEL_VERSION = 'v2.0.0-india-ev';
 export const STRICT_INDIAN_MODEL_URL = `${import.meta.env.BASE_URL}models/intellicross_india_v3.onnx`;
 export const STRICT_INDIAN_MODEL_VERSION = 'v2.1.0-india-strict';
 export const INDIAN_EV_CLASSES = ['ambulance', 'fire_truck', 'police', 'disaster_rescue'] as const;
+
+const isolatedWasmThreadsAvailable =
+  typeof window !== 'undefined' &&
+  window.crossOriginIsolated &&
+  typeof SharedArrayBuffer !== 'undefined';
+ort.env.wasm.numThreads = isolatedWasmThreadsAvailable ? 0 : 1;
 
 export type SupportedInputSize = 416 | 640 | 960 | 1280;
 
@@ -329,6 +335,7 @@ export class BrowserVisionEngine {
   private modelVersion = 'v0.0.0-demo';
   private modelUrl: string | null = null;
   private modelLockedInputSize: SupportedInputSize | null = null;
+  private executionProvider = 'none';
   private config: VisionEngineConfig;
   private tracker = new MultiFrameTracker({ windowSize: 8, confirmThreshold: 5 });
 
@@ -346,6 +353,10 @@ export class BrowserVisionEngine {
 
   getModelUrl(): string | null {
     return this.modelUrl;
+  }
+
+  getExecutionProvider(): string {
+    return this.executionProvider;
   }
 
   getLockedInputSize(): SupportedInputSize | null {
@@ -393,6 +404,37 @@ export class BrowserVisionEngine {
     }
   }
 
+  private async createSessionWithFallback(source: string | Uint8Array): Promise<ort.InferenceSession> {
+    const providers: string[] = [];
+    if (typeof navigator !== 'undefined' && 'gpu' in navigator) providers.push('webgpu');
+    try {
+      if (typeof document !== 'undefined' && document.createElement('canvas').getContext('webgl')) {
+        providers.push('webgl');
+      }
+    } catch {
+      // The WASM provider remains available when WebGL context creation is blocked.
+    }
+    providers.push('wasm');
+
+    let lastError: unknown;
+    for (let index = 0; index < providers.length; index++) {
+      try {
+        const options = {
+          executionProviders: providers.slice(index),
+        };
+        const session =
+          typeof source === 'string'
+            ? await ort.InferenceSession.create(source, options)
+            : await ort.InferenceSession.create(source, options);
+        this.executionProvider = providers[index];
+        return session;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError;
+  }
+
   async loadModelFromUrl(
     url: string,
     version: string,
@@ -411,9 +453,7 @@ export class BrowserVisionEngine {
       return true;
     }
     try {
-      this.session = await ort.InferenceSession.create(url, {
-        executionProviders: ['wasm'],
-      });
+      this.session = await this.createSessionWithFallback(url);
       this.modelUrl = url;
       this.modelVersion = version;
       if (classes && classes.length > 0) {
@@ -447,9 +487,7 @@ export class BrowserVisionEngine {
     expectedInputSize?: number
   ): Promise<boolean> {
     try {
-      this.session = await ort.InferenceSession.create(new Uint8Array(buffer), {
-        executionProviders: ['wasm'],
-      });
+      this.session = await this.createSessionWithFallback(new Uint8Array(buffer));
       this.modelVersion = name;
       this.modelUrl = 'local-upload';
       if (classes && classes.length > 0) {

@@ -12,7 +12,7 @@
  * never a full emergency signal preemption or routing override.
  */
 
-import * as ort from 'onnxruntime-web';
+import * as ort from 'onnxruntime-web/all';
 import type { PitchTrend } from '../types/domain';
 
 export interface SirenDetectorConfig {
